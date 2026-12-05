@@ -18,8 +18,7 @@ RUN npm run build
 FROM node:24.22.2-alpine3.24 AS runtime
 WORKDIR /usr/src/app
 ENV NODE_ENV=production
-# Parches de seguridad del sistema base (corrige CVE criticos de paquetes Alpine como zlib)
-RUN apk upgrade --no-cache
+# DEMO TEMPORAL: sin el parche del sistema base para comprobar que el quality gate corta el despliegue
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY --from=build /usr/src/app/dist ./dist
