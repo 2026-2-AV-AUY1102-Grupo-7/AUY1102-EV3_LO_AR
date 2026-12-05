@@ -202,21 +202,37 @@ _Figura 5. Docker Scout sobre `auy1102-ev3:scan`: **0C · 0H · 0M · 0L** en 19
 
 ### 4.3 Compuerta de calidad y corte del despliegue
 
-El job `Quality gate` depende de Snyk, Docker Scout, SonarCloud y GHAS, y falla si **cualquiera** no terminó en `success`:
+El job `Quality gate` revisa el resultado del build y de Snyk, Docker Scout, SonarCloud y GHAS, e **informa la causa correcta** del corte:
+
+| Situación | Mensaje del job | ¿Publica? |
+|---|---|---|
+| Falla el build o las pruebas | *Fallo de build o pruebas*: los análisis no se ejecutaron y el quality gate **no pudo evaluarse** | No |
+| Build y pruebas OK, falla un análisis | *Quality gate rechazado*: nombra el análisis que no pasó | No |
+| Todo correcto | *Quality gate aprobado* | Sí (en push a `develop`) |
 
 ```yaml
 quality-gate:
-  needs: [snyk, docker-scout, sonarcloud, ghas]
+  needs: [build-and-test, snyk, docker-scout, sonarcloud, ghas]
   if: always()
-  # falla (exit 1) si alguno de los 4 resultados != success
+  # 1) si build-and-test != success -> error "Fallo de build o pruebas"
+  # 2) si algún análisis != success  -> error "Quality gate rechazado" (nombra cuál)
 publish:
   needs: [build-and-test, quality-gate]   # no corre si el gate falla
 ```
 
-La compuerta se comprobó **en la práctica**. En la primera ejecución en `develop` las pruebas fallaron dentro del contenedor, los análisis posteriores no se ejecutaron, el `Quality gate` falló y **`Publicar en Docker Hub` no corrió**:
+**Demostración controlada del corte (PR #18).** Se quitó temporalmente el parche `apk upgrade` del `Dockerfile`, de modo que el código compilara y las pruebas pasaran, pero la imagen quedara con una vulnerabilidad crítica real. Resultado de la ejecución en `develop`:
 
-![Pipeline en develop: despliegue interrumpido](docs/evidencias/ev3/albert/01-pipeline-develop-falla-gate.png)
-_Figura 6. Primera ejecución (PR #8 mergeado): `Build Docker y pruebas unitarias` falla → `Quality gate` falla → `Publicar en Docker Hub` queda omitido (despliegue interrumpido)._
+- `Build Docker y pruebas unitarias`: **correcto**.
+- `Docker Scout`: **falla** por `CVE-2026-4738` (**CRITICAL**, paquete `zlib` de Alpine).
+- `Quality gate`: **rechazado**, con el mensaje *"El build y las pruebas pasaron, pero no pasaron estos analisis: [Docker Scout: failure]. Despliegue interrumpido"*.
+- `Publicar en Docker Hub`: **omitido**; en Docker Hub no existe una imagen del commit `367aad5`.
+
+![Quality gate rechaza el despliegue por un CVE crítico](docs/evidencias/ev3/albert/09-gate-rechaza-docker-scout.png)
+_Figura 6. Ejecución del PR #18 en `develop`: build en verde, Docker Scout en rojo, `Quality gate` rechazado y `Publicar en Docker Hub` omitido._
+
+El parche se restauró inmediatamente después con el PR #19.
+
+> **Corrección respecto de la versión anterior de este informe:** como evidencia del corte se había usado la primera ejecución en `develop`, en la que en realidad falló el **build/pruebas** y los análisis ni siquiera se ejecutaron, aunque el job informaba "problemas críticos de seguridad o calidad". Se corrigió el mensaje del job (PR #17) y se reemplazó la evidencia por la demostración anterior. El mensaje para fallos de build se probó localmente con `bash`.
 
 Las ejecuciones en PRs a `main` también se validan:
 
@@ -242,6 +258,9 @@ Cada integrante tuvo responsabilidades distintas. Todo cambio entró por **Pull 
 | [#10](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/10) | Correcciones de pruebas, build, seguridad y gate | Aprobado y fusionado por `leonortizg` |
 | [#11](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/11) | Quality gate de SonarCloud solo en PRs | Aprobado y fusionado por `leonortizg` |
 | [#12](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/12) | Entrega `develop` → `main` | Pipeline en verde |
+| [#17](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/17) | El quality gate distingue fallo de build de rechazo por análisis | Aprobado y fusionado por `leonortizg` |
+| [#18](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/18) | Demostración controlada del corte del despliegue | Aprobado y fusionado por `leonortizg` |
+| [#19](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/19) | Restaura el parche del `Dockerfile` y actualiza este informe | Revisión cruzada |
 
 Evidencias de las revisiones en `docs/evidencias/ev3/leonardo/` (`02` a `07`).
 
@@ -262,6 +281,7 @@ El pipeline se iteró hasta quedar en verde. Cada falla fue una detección real 
 | 9 | Contraseñas escritas en `src/quality/insecure-2-object.ts` (Medium) | Snyk Code | Credenciales en el código | Se leen de variables de entorno. |
 | 10 | *Log injection* (`tssecurity:S5145`) y cobertura nueva < 80 % | SonarCloud | `console.log` de datos de red; `index.ts` sin pruebas | `fetchData` devuelve el dato sin registrarlo; se agregó `test/index.test.ts` (3 pruebas). |
 | 11 | HTTP 403 al consultar el quality gate en `develop` | SonarCloud | El plan gratuito solo permite consultar el gate de PRs y de `main` | El paso del gate se ejecuta solo en PRs (`if: github.event_name == 'pull_request'`); el análisis sigue corriendo en todos los eventos. |
+| 12 | El `Quality gate` informaba "problemas críticos de seguridad o calidad" cuando lo que fallaba era el build (observación de la docente) | Revisión del pipeline | Trataba los análisis `skipped` como rechazados y no miraba el resultado del build | El job evalúa primero el build y las pruebas y entrega un mensaje distinto para cada causa; se demostró el corte real con un CVE crítico (sección 4.3). |
 
 ## 7. Resultados consolidados
 
@@ -297,12 +317,12 @@ El pipeline se iteró hasta quedar en verde. Cada falla fue una detección real 
 | **Dependabot** | 28 alertas abiertas, casi todas de dependencias de **desarrollo** (no se despliegan en la imagen). Recomendación: actualizar el *tooling* en un ciclo aparte con pruebas de regresión. |
 | **Quality gate de SonarCloud en `develop`** | Por el límite del plan gratuito solo se verifica en PRs; la protección de `main` depende de ese gate. Un plan de pago permitiría verificar también `develop`. |
 | **Revisión de PRs** | En el PR #7 la aprobación se registró **después** del merge; en los PRs #8, #10 y #11 se aprobó antes de fusionar. Se recomienda activar **protección de ramas** (aprobación obligatoria y *checks* requeridos) en `main` y `develop`. |
-| **Pruebas locales** | El entorno de desarrollo no tenía Node ni motor de Docker en ejecución, por lo que **todas las validaciones se hicieron en GitHub Actions**. |
+| **Pruebas locales** | El entorno de desarrollo no tenía Node ni motor de Docker en ejecución, por lo que **las validaciones se hicieron en GitHub Actions** (salvo el script del quality gate, probado además con `bash`). |
 
 ## 9. Conclusiones
 
 - Se construyó un pipeline que **dockeriza** la aplicación, ejecuta las **pruebas dentro del contenedor** y **publica en Docker Hub** solo si todo pasa, con disparo en push a `develop` y en PR a `main`.
-- Se integraron **SonarCloud, Snyk, GitHub Advanced Security y Docker Scout**, y una **compuerta de calidad** que interrumpe el despliegue. Esta se comprobó en una ejecución real que falló y bloqueó la publicación.
+- Se integraron **SonarCloud, Snyk, GitHub Advanced Security y Docker Scout**, y una **compuerta de calidad** que interrumpe el despliegue. Esta se comprobó en una ejecución con build y pruebas correctos en la que un CVE crítico detectado por Docker Scout bloqueó la publicación.
 - Las herramientas fueron **complementarias**: Docker Scout encontró un CVE crítico de la imagen, Snyk Code detectó secretos y un XSS, y SonarCloud señaló riesgos en los propios workflows y exigió cobertura. Ninguna de las tres lo habría detectado todo por sí sola.
 - Iterar el pipeline y corregir cada hallazgo, en vez de debilitar los umbrales, dejó el resultado final en **0 vulnerabilidades en la imagen**, quality gate **Passed** y **0 alertas** de code scanning y secret scanning.
 - El flujo con **ramas, PRs y revisión cruzada** dejó trazabilidad de cada cambio y repartió las responsabilidades entre los dos integrantes.
@@ -322,6 +342,9 @@ El pipeline se iteró hasta quedar en verde. Cada falla fue una detección real 
 | `cf57f4f` | fix(docker): `apk upgrade` para parchear CVE crítico de zlib |
 | `2ae018a`, `71b0991`, `9a23341` | fix(security): secretos fuera del código, XSS, log injection, pruebas de `fetchData` |
 | `d77d2de` | fix(ci): quality gate de SonarCloud solo en PRs |
+| `fbd875c` | fix(ci): el quality gate distingue fallo de build/pruebas de rechazo por análisis |
+| `8063b81` | test(demo): quitar temporalmente `apk upgrade` para comprobar el corte |
+| `d63a661` | fix(docker): restaurar `apk upgrade` tras la demostración |
 
 ### 10.2 Evidencias en el repositorio
 
@@ -334,7 +357,8 @@ docs/evidencias/ev3/leonardo/   SonarCloud (quality gate) y revisiones/aprobacio
 
 | Ejecución | Evento | Resultado |
 |---|---|---|
-| [45933335910](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45933335910) | push a `develop` (PR #8) | Falla en pruebas; la compuerta bloquea la publicación |
+| [45933335910](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45933335910) | push a `develop` (PR #8) | Falla en build/pruebas; los análisis no se ejecutan y no se publica |
+| [47470612075](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47470612075) | push a `develop` (PR #18, demostración) | Build OK; **quality gate rechaza** por CVE crítico y no se publica |
 | [45937376352](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352) | push a `develop` (PR #11) | **Éxito** y publicación en Docker Hub |
 | [45937681163](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937681163) | PR #12 a `main` | **Éxito** (sin publicar) |
 
