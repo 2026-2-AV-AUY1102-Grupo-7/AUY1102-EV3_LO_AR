@@ -220,19 +220,41 @@ publish:
   needs: [build-and-test, quality-gate]   # no corre si el gate falla
 ```
 
-**Demostración controlada del corte (PR #18).** Se quitó temporalmente el parche `apk upgrade` del `Dockerfile`, de modo que el código compilara y las pruebas pasaran, pero la imagen quedara con una vulnerabilidad crítica real. Resultado de la ejecución en `develop`:
+#### Antes y después de la corrección del quality gate
+
+> **Observación de la docente:** la evidencia anterior del corte correspondía en realidad a un fallo de **build/pruebas**; los análisis ni siquiera se ejecutaron, pero el job informaba un problema de seguridad o calidad.
+
+| | Antes | Después |
+|---|---|---|
+| Causa real del corte | Falla el build/pruebas | Docker Scout detecta un CVE crítico |
+| Análisis de seguridad | No se ejecutaron (`skipped`) | Se ejecutaron |
+| Mensaje del job | "Problemas criticos de seguridad o calidad: despliegue interrumpido" (**incorrecto**) | "El build y las pruebas pasaron, pero no pasaron estos analisis: [Docker Scout: failure]. Despliegue interrumpido" |
+| Publicación en Docker Hub | Omitida | Omitida |
+
+**Antes.** Primera ejecución en `develop` (PR #8), con el mensaje erróneo:
+
+![Antes: el build falla pero el quality gate informa un problema de seguridad](docs/evidencias/ev3/albert/10-antes-mensaje-erroneo.png)
+_Figura 6a (antes). `Build Docker y pruebas unitarias` falla, los análisis quedan omitidos y aun así la anotación del `Quality gate` dice "Problemas criticos de seguridad o calidad"._
+
+**Después.** Demostración controlada del corte (PR #18): se quitó temporalmente el parche `apk upgrade` del `Dockerfile`, de modo que el código compilara y las pruebas pasaran, pero la imagen quedara con una vulnerabilidad crítica real. Resultado de la ejecución en `develop`:
 
 - `Build Docker y pruebas unitarias`: **correcto**.
 - `Docker Scout`: **falla** por `CVE-2026-4738` (**CRITICAL**, paquete `zlib` de Alpine).
-- `Quality gate`: **rechazado**, con el mensaje *"El build y las pruebas pasaron, pero no pasaron estos analisis: [Docker Scout: failure]. Despliegue interrumpido"*.
+- `Quality gate`: **rechazado**, nombrando el análisis que no pasó.
 - `Publicar en Docker Hub`: **omitido**; en Docker Hub no existe una imagen del commit `367aad5`.
 
 ![Quality gate rechaza el despliegue por un CVE crítico](docs/evidencias/ev3/albert/09-gate-rechaza-docker-scout.png)
-_Figura 6. Ejecución del PR #18 en `develop`: build en verde, Docker Scout en rojo, `Quality gate` rechazado y `Publicar en Docker Hub` omitido._
+_Figura 6b (después). Build en verde, Docker Scout en rojo, `Quality gate` rechazado con el mensaje correcto y `Publicar en Docker Hub` omitido._
 
-El parche se restauró inmediatamente después con el PR #19.
+![Log de Docker Scout con el CVE crítico](docs/evidencias/ev3/albert/12-docker-scout-cve-critico.png)
+_Figura 6c. Log de Docker Scout: **1C**, `CVE-2026-4738` en `zlib 1.3.2-r1`; versión corregida `1.4-r0`._
 
-> **Corrección respecto de la versión anterior de este informe:** como evidencia del corte se había usado la primera ejecución en `develop`, en la que en realidad falló el **build/pruebas** y los análisis ni siquiera se ejecutaron, aunque el job informaba "problemas críticos de seguridad o calidad". Se corrigió el mensaje del job (PR #17) y se reemplazó la evidencia por la demostración anterior. El mensaje para fallos de build se probó localmente con `bash`.
+**Restauración.** El parche se repuso con el PR #19 y el pipeline volvió a pasar completo:
+
+![Pipeline restaurado y publicado](docs/evidencias/ev3/albert/11-despues-restaurado-publica.png)
+_Figura 6d. Ejecución del PR #19 en `develop`: todos los análisis en verde, `Quality gate` aprobado y `Publicar en Docker Hub` ejecutado (commit `57593d4`)._
+
+El mensaje corregido para el caso de fallo de build se probó localmente con `bash`.
 
 Las ejecuciones en PRs a `main` también se validan:
 
@@ -297,7 +319,7 @@ El pipeline se iteró hasta quedar en verde. Cada falla fue una detección real 
 | Snyk (análisis estático de código y dependencias) | Cumplido | Fig. 2 |
 | GHAS: análisis de dependencias y escaneo de secretos | Cumplido | Sección 4.2 |
 | Docker Scout | Cumplido, 0 vulnerabilidades | Fig. 5 |
-| Interrupción del despliegue ante problemas críticos | Cumplido y comprobado | Fig. 6 |
+| Interrupción del despliegue ante problemas críticos | Cumplido y comprobado | Fig. 6b y 6c |
 
 | Métrica | Valor |
 |---|---|
@@ -359,6 +381,7 @@ docs/evidencias/ev3/leonardo/   SonarCloud (quality gate) y revisiones/aprobacio
 |---|---|---|
 | [45933335910](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45933335910) | push a `develop` (PR #8) | Falla en build/pruebas; los análisis no se ejecutan y no se publica |
 | [47470612075](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47470612075) | push a `develop` (PR #18, demostración) | Build OK; **quality gate rechaza** por CVE crítico y no se publica |
+| [47471127544](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47471127544) | push a `develop` (PR #19, restauración) | **Éxito** y publicación en Docker Hub |
 | [45937376352](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352) | push a `develop` (PR #11) | **Éxito** y publicación en Docker Hub |
 | [45937681163](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937681163) | PR #12 a `main` | **Éxito** (sin publicar) |
 
