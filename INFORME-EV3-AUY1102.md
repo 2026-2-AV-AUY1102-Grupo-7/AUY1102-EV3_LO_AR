@@ -270,7 +270,7 @@ publish:
 |---|---|---|
 | Causa real del corte | Falla el build/pruebas | Docker Scout detecta un CVE crítico |
 | Análisis de seguridad | No se ejecutaron (`skipped`) | Se ejecutaron |
-| Mensaje del job | "Problemas criticos de seguridad o calidad: despliegue interrumpido" (**incorrecto**) | "El build y las pruebas pasaron, pero no pasaron estos analisis: [Docker Scout: failure]. Despliegue interrumpido" |
+| Mensaje del job | "Problemas criticos de seguridad o calidad: despliegue interrumpido" (**incorrecto**) | Según la causa: "Fallo de build o pruebas" ([Fig. 6e](#fig-6e)) o "Quality gate rechazado", nombrando el análisis ([Fig. 6b](#fig-6b)) |
 | Publicación en Docker Hub | Omitida | Omitida |
 
 **Antes.** Primera ejecución en `develop` (PR #8), con el mensaje erróneo:
@@ -312,7 +312,30 @@ _Figura 6d. Ejecución del PR #19 en `develop`: todos los análisis en verde, `Q
 
 🔗 **Ver en GitHub / origen:** [Ejecución restaurada y publicada](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47471127544)
 
-El mensaje corregido para el caso de fallo de build se probó localmente con `bash`.
+#### El mismo caso de la Figura 6a, ya con el mensaje corregido
+
+La Figura 6a es anterior al PR #17, así que muestra el mensaje antiguo. Para comprobar el mensaje nuevo **en el mismo escenario** (fallan las pruebas, no un análisis), el PR #24 agregó de forma temporal una prueba unitaria que falla a propósito. Resultado de la ejecución en `develop`:
+
+- `Build Docker y pruebas unitarias`: **falla** dentro del contenedor.
+- Snyk, Docker Scout, SonarCloud y GHAS: **omitidos**, porque dependen del build.
+- `Quality gate`: **"Fallo de build o pruebas"**, aclarando que los análisis no se ejecutaron y que el gate no pudo evaluarse.
+- `Publicar en Docker Hub`: **omitido**.
+
+<a id="fig-6e"></a>
+
+![El quality gate informa un fallo de build, no un problema de seguridad](docs/evidencias/ev3/albert/13-gate-fallo-build-mensaje-correcto.png)
+_Figura 6e. Mismo escenario que la Figura 6a, ya con el mensaje corregido: el build falla, los análisis quedan omitidos y la anotación del `Quality gate` dice "Fallo de build o pruebas"._
+
+🔗 **Ver en GitHub / origen:** [Ejecución con fallo de pruebas](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47478485527)
+
+<a id="fig-6f"></a>
+
+![Log del quality gate con el detalle de cada resultado](docs/evidencias/ev3/albert/14-gate-log-fallo-build.png)
+_Figura 6f. Log del job: `build=failure snyk=skipped scout=skipped sonar=skipped ghas=skipped` y el mensaje completo. El job distingue la causa real antes de informar._
+
+🔗 **Ver en GitHub / origen:** [Log del quality gate](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47478485527/job/145543778098)
+
+La prueba de demostración se quitó con el PR #25, que devolvió `develop` a verde.
 
 Las ejecuciones en PRs a `main` también se validan:
 
@@ -344,7 +367,9 @@ Cada integrante tuvo responsabilidades distintas. Todo cambio entró por **Pull 
 | [#12](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/12) | Entrega `develop` → `main` | Pipeline en verde |
 | [#17](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/17) | El quality gate distingue fallo de build de rechazo por análisis | Aprobado y fusionado por `leonortizg` |
 | [#18](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/18) | Demostración controlada del corte del despliegue | Aprobado y fusionado por `leonortizg` |
-| [#19](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/19) | Restaura el parche del `Dockerfile` y actualiza este informe | Revisión cruzada |
+| [#19](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/19) | Restaura el parche del `Dockerfile` y actualiza este informe | Aprobado y fusionado por `leonortizg` |
+| [#24](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/24) | Prueba que falla a propósito, para evidenciar el mensaje del quality gate | Aprobado y fusionado por `leonortizg` |
+| [#25](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/25) | Quita la prueba de demostración y devuelve `develop` a verde | Aprobado y fusionado por `leonortizg` |
 
 Evidencias de las revisiones en `docs/evidencias/ev3/leonardo/` (`02` a `07`).
 
@@ -365,7 +390,7 @@ El pipeline se iteró hasta quedar en verde. Cada falla fue una detección real 
 | 9 | Contraseñas escritas en `src/quality/insecure-2-object.ts` (Medium) | Snyk Code | Credenciales en el código | Se leen de variables de entorno. |
 | 10 | *Log injection* (`tssecurity:S5145`) y cobertura nueva < 80 % | SonarCloud | `console.log` de datos de red; `index.ts` sin pruebas | `fetchData` devuelve el dato sin registrarlo; se agregó `test/index.test.ts` (3 pruebas). |
 | 11 | HTTP 403 al consultar el quality gate en `develop` | SonarCloud | El plan gratuito solo permite consultar el gate de PRs y de `main` | El paso del gate se ejecuta solo en PRs (`if: github.event_name == 'pull_request'`); el análisis sigue corriendo en todos los eventos. |
-| 12 | El `Quality gate` informaba "problemas críticos de seguridad o calidad" cuando lo que fallaba era el build (observación de la docente) | Revisión del pipeline | Trataba los análisis `skipped` como rechazados y no miraba el resultado del build | El job evalúa primero el build y las pruebas y entrega un mensaje distinto para cada causa; se demostró el corte real con un CVE crítico (sección 4.3). |
+| 12 | El `Quality gate` informaba "problemas críticos de seguridad o calidad" cuando lo que fallaba era el build (observación de la docente) | Revisión del pipeline | Trataba los análisis `skipped` como rechazados y no miraba el resultado del build | El job evalúa primero el build y las pruebas y entrega un mensaje distinto para cada causa. Se demostraron **las dos causas** en ejecuciones reales: rechazo por CVE crítico ([Fig. 6b](#fig-6b)) y fallo de pruebas ([Fig. 6e](#fig-6e)). |
 
 ## 7. Resultados consolidados
 
@@ -443,6 +468,7 @@ docs/evidencias/ev3/leonardo/   SonarCloud (quality gate) y revisiones/aprobacio
 |---|---|---|
 | [45933335910](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45933335910) | push a `develop` (PR #8) | Falla en build/pruebas; los análisis no se ejecutan y no se publica |
 | [47470612075](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47470612075) | push a `develop` (PR #18, demostración) | Build OK; **quality gate rechaza** por CVE crítico y no se publica |
+| [47478485527](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47478485527) | push a `develop` (PR #24, demostración) | Fallan las pruebas; el gate informa **"Fallo de build o pruebas"** y no se publica |
 | [47471127544](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47471127544) | push a `develop` (PR #19, restauración) | **Éxito** y publicación en Docker Hub |
 | [47471455815](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47471455815) | PR #20 a `main` | **Éxito** (sin publicar) |
 | [47473225849](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47473225849) | PR #22 a `main` | **Éxito** (sin publicar) |
