@@ -118,17 +118,35 @@ jobs:
   # 6. Compuerta de calidad: interrumpe el despliegue si algun analisis fallo
   quality-gate:
     name: Quality gate
-    needs: [snyk, docker-scout, sonarcloud, ghas]
+    needs: [build-and-test, snyk, docker-scout, sonarcloud, ghas]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Verificar resultado de los analisis
+        env:
+          BUILD: ${{ needs.build-and-test.result }}
+          SNYK: ${{ needs.snyk.result }}
+          SCOUT: ${{ needs.docker-scout.result }}
+          SONAR: ${{ needs.sonarcloud.result }}
+          GHAS: ${{ needs.ghas.result }}
         run: |
-          echo "snyk=${{ needs.snyk.result }} scout=${{ needs.docker-scout.result }} sonar=${{ needs.sonarcloud.result }} ghas=${{ needs.ghas.result }}"
-          if [ "${{ needs.snyk.result }}" != "success" ] || [ "${{ needs.docker-scout.result }}" != "success" ] || [ "${{ needs.sonarcloud.result }}" != "success" ] || [ "${{ needs.ghas.result }}" != "success" ]; then
-            echo "::error::Problemas criticos de seguridad o calidad: despliegue interrumpido"
+          echo "build=$BUILD snyk=$SNYK scout=$SCOUT sonar=$SONAR ghas=$GHAS"
+          # Si fallo el build o las pruebas, los analisis no corren: no es un rechazo del quality gate
+          if [ "$BUILD" != "success" ]; then
+            echo "::error title=Fallo de build o pruebas::La construccion de la imagen o las pruebas unitarias no terminaron con exito (build=$BUILD). Los analisis no se ejecutaron y el quality gate no pudo evaluarse."
             exit 1
           fi
+          fallidos=""
+          for item in "Snyk:$SNYK" "Docker Scout:$SCOUT" "SonarCloud:$SONAR" "GitHub Advanced Security:$GHAS"; do
+            if [ "${item##*:}" != "success" ]; then
+              fallidos="$fallidos [${item%%:*}: ${item##*:}]"
+            fi
+          done
+          if [ -n "$fallidos" ]; then
+            echo "::error title=Quality gate rechazado::El build y las pruebas pasaron, pero no pasaron estos analisis:$fallidos. Despliegue interrumpido (ver el log de cada job)."
+            exit 1
+          fi
+          echo "Quality gate aprobado: build, pruebas y analisis correctos."
 
   # 7. Despliegue: publica en Docker Hub solo si pruebas y analisis pasaron (push a develop)
   publish:
