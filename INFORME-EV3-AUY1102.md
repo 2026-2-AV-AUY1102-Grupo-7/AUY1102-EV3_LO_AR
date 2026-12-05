@@ -157,7 +157,7 @@ FROM node:24.22.2-alpine3.24 AS runtime   # apk upgrade, npm ci --omit=dev, USER
 <a id="fig-1"></a>
 
 ![Pruebas unitarias dentro del contenedor](docs/evidencias/ev3/albert/03-pruebas-en-contenedor.png)
-_Figura 1. `docker run` de la imagen `test`: 10 suites en PASS con cobertura, ejecutadas dentro del contenedor._
+_Figura 1. `docker run` de la imagen `test`: 11 suites en PASS (21 pruebas) con cobertura, ejecutadas dentro del contenedor._
 
 🔗 **Ver en GitHub / origen:** [Log de las pruebas dentro del contenedor](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352/job/140303600521)
 
@@ -354,7 +354,7 @@ El pipeline se iteró hasta quedar en verde. Cada falla fue una detección real 
 
 | # | Problema detectado | Herramienta | Causa | Solución |
 |---|---|---|---|---|
-| 1 | 9 de 10 suites fallaban en el contenedor | Jest en Docker | `@faker-js/faker` v10 es solo ESM y su API cambió | `transformIgnorePatterns` en `jest.config.js`; `number.int()` y manejo de longitud 0 en `test/mother-object/`. **18/18 pruebas** pasan. |
+| 1 | 9 de 10 suites fallaban en el contenedor | Jest en Docker | `@faker-js/faker` v10 es solo ESM y su API cambió | `transformIgnorePatterns` en `jest.config.js`; `number.int()` y manejo de longitud 0 en `test/mother-object/`. **18/18 pruebas** pasan (hoy son 21, ver fila 10). |
 | 2 | Falló la construcción de la imagen | `tsc` | Los archivos de demostración `src/quality/*` no compilan a propósito | Se excluyen de `tsconfig.json`. |
 | 3 | Acciones sin fijar por SHA (severidad alta) y permisos amplios | SonarCloud `S7637`, `S8233`, `S8264` | Se usaban etiquetas como `@v4` o `@main` | Todas las acciones de terceros fijadas por SHA; permisos mínimos por job. |
 | 4 | `trufflehog: flag 'fail' cannot be repeated` | TruffleHog | La acción ya agrega `--fail` | Se quitó el `--fail` duplicado. |
@@ -374,7 +374,7 @@ El pipeline se iteró hasta quedar en verde. Cada falla fue una detección real 
 | Fork del repositorio indicado, público | Cumplido | Repositorio de la organización | [Repositorio](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR) |
 | Dockerfile para dockerizar la aplicación | Cumplido | [Sección 4.1](#41-parte-1-docker-y-github-actions) | [Dockerfile](Dockerfile) · [.dockerignore](.dockerignore) |
 | Construcción de la imagen en Actions | Cumplido | [Fig. 2](#fig-2) | [Job de build](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352/job/140303600521) · [ci-cd.yml](.github/workflows/ci-cd.yml) |
-| Pruebas unitarias dentro del contenedor | Cumplido (18/18 pruebas) | [Fig. 1](#fig-1) | [Log de las pruebas](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352/job/140303600521) |
+| Pruebas unitarias dentro del contenedor | Cumplido (21/21 pruebas) | [Fig. 1](#fig-1) | [Log de las pruebas](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352/job/140303600521) |
 | Publicación en Docker Hub si las pruebas pasan | Cumplido | [Fig. 3](#fig-3) | [Docker Hub](https://hub.docker.com/r/ayraserv/auy1102-ev3/tags) · [Job de publicación](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352/job/140304277070) |
 | Disparo en push a `develop` y PR a `main` | Cumplido | [Fig. 2](#fig-2) y [Fig. 7](#fig-7) | [Push a develop](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352) · [PR a main](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937681163) |
 | SonarCloud en PRs a `main` | Cumplido, quality gate Passed | [Fig. 4](#fig-4) | [SonarCloud](https://sonarcloud.io/summary/new_code?id=2026-2-AV-AUY1102-Grupo-7_AUY1102-EV3_LO_AR&pullRequest=12) · [sonarcloud.yml](.github/workflows/sonarcloud.yml) |
@@ -386,7 +386,7 @@ El pipeline se iteró hasta quedar en verde. Cada falla fue una detección real 
 | Métrica | Valor |
 |---|---|
 | Duración del pipeline completo | ≈ 2 min 41 s |
-| Pruebas unitarias | 18/18 (10 suites) |
+| Pruebas unitarias | 21/21 (11 suites): 18 heredadas y 3 agregadas en `test/index.test.ts` |
 | SonarCloud (PR #12) | Gate **Passed** · 0 issues nuevos · cobertura nueva 83,33 % |
 | Docker Scout | **0** vulnerabilidades (antes: 1 crítica) |
 | Alertas abiertas de code scanning / secret scanning | 0 / 0 |
