@@ -13,6 +13,16 @@
 
 ---
 
+## Cómo revisar esta entrega
+
+1. Empiece por la [tabla de resultados](#7-resultados-consolidados): cada requisito enlaza a su evidencia y a su origen en GitHub.
+2. La observación sobre el quality gate está en [antes y después](#antes-y-después-de-la-corrección-del-quality-gate).
+3. Accesos directos: [ejecuciones de Actions](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions) · [Pull Requests](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pulls?q=is%3Apr+is%3Aclosed) · [Docker Hub](https://hub.docker.com/r/ayraserv/auy1102-ev3/tags) · [SonarCloud](https://sonarcloud.io/summary/overall?id=2026-2-AV-AUY1102-Grupo-7_AUY1102-EV3_LO_AR) · [Security](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/security).
+
+> Las páginas de *Security*, *Settings* y los logs de Actions requieren iniciar sesión en GitHub con acceso al repositorio. Los logs de Actions caducan con el tiempo; las capturas de este informe permanecen como respaldo.
+
+---
+
 ## Índice
 
 1. [Contexto y objetivo](#1-contexto-y-objetivo)
@@ -144,17 +154,33 @@ FROM node:24.22.2-alpine3.24 AS runtime   # apk upgrade, npm ci --omit=dev, USER
 3. Construcción de la imagen final (`target: runtime`).
 4. Publicación en Docker Hub (job `publish`), solo si pasó la compuerta y el evento es *push* a `develop`.
 
+<a id="fig-1"></a>
+
 ![Pruebas unitarias dentro del contenedor](docs/evidencias/ev3/albert/03-pruebas-en-contenedor.png)
-_Figura 1. `docker run` de la imagen `test`: 10 suites en PASS con cobertura, ejecutadas dentro del contenedor._
+_Figura 1. `docker run` de la imagen `test`: 11 suites en PASS (21 pruebas) con cobertura, ejecutadas dentro del contenedor._
+
+🔗 **Ver en GitHub / origen:** [Log de las pruebas dentro del contenedor](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352/job/140303600521)
+
+<a id="fig-2"></a>
 
 ![Pipeline en develop, exitoso](docs/evidencias/ev3/albert/02-pipeline-develop-ok.png)
 _Figura 2. Ejecución del pipeline en `develop` tras el merge del PR #11: 8 jobs pasan y 1 se omite (`dependency-review`, que solo aplica a PRs) y `Publicar en Docker Hub` termina en 26 s._
 
+🔗 **Ver en GitHub / origen:** [Ejecución del pipeline](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352)
+
+<a id="fig-3"></a>
+
 ![Imagen publicada en Docker Hub](docs/evidencias/ev3/albert/05-docker-hub-imagen-publicada.png)
 _Figura 3. Imagen `ayraserv/auy1102-ev3` publicada en Docker Hub con las etiquetas `latest` y el SHA del commit `bffb180…`._
 
+🔗 **Ver en GitHub / origen:** [Imagen y etiquetas en Docker Hub](https://hub.docker.com/r/ayraserv/auy1102-ev3/tags)
+
+<a id="fig-3b"></a>
+
 ![Secretos de GitHub Actions del repositorio](docs/evidencias/ev3/albert/07-secretos-actions.webp)
 _Figura 3b. Secretos del repositorio (*Settings → Secrets and variables → Actions*): `DOCKERHUB_TOKEN`, `DOCKERHUB_USERNAME`, `SNYK_TOKEN` y `SONAR_TOKEN`. Solo se ven los nombres; los valores no se muestran ni están en el código._
+
+🔗 **Ver en GitHub / origen:** [Secretos de GitHub Actions](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/settings/secrets/actions)
 
 ### 4.2 Parte 2: Análisis de código y seguridad
 
@@ -163,14 +189,20 @@ _Figura 3b. Secretos del repositorio (*Settings → Secrets and variables → Ac
 - Proyecto importado en la organización del grupo y con el *Automatic Analysis* **desactivado** para que el análisis lo haga el pipeline.
 - Job `sonarcloud.yml`: ejecuta Jest con cobertura `lcov`, lanza el análisis (`sonarqube-scan-action`) y verifica el *quality gate* (`sonarqube-quality-gate-action`).
 
+<a id="fig-4"></a>
+
 ![SonarCloud: quality gate del PR #12](docs/evidencias/ev3/leonardo/01-sonarcloud-pr12-quality-gate.png)
 _Figura 4. PR #12 (`develop` → `main`): **Quality gate Passed**, 0 issues nuevos, cobertura 83,33 % en código nuevo (exigido ≥ 80 %), 0,0 % de duplicación._
+
+🔗 **Ver en GitHub / origen:** [Análisis del PR #12 en SonarCloud](https://sonarcloud.io/summary/new_code?id=2026-2-AV-AUY1102-Grupo-7_AUY1102-EV3_LO_AR&pullRequest=12) · [Proyecto](https://sonarcloud.io/summary/overall?id=2026-2-AV-AUY1102-Grupo-7_AUY1102-EV3_LO_AR)
 
 #### Snyk (Albert)
 
 - Job `snyk`: instala dependencias y ejecuta `snyk test --severity-threshold=critical` (*Open Source*, SCA) y `snyk code test --severity-threshold=critical` (*Code*, análisis estático). Usa el secreto `SNYK_TOKEN`.
 - Se habilitó **Snyk Code** en la organización de Snyk (en la EV2 estaba deshabilitado y daba el error `SNYK-CODE-0005`).
 - Resultado en `develop`: job **Snyk en verde** (Figura 2). Los hallazgos que Snyk Code encontró en las ejecuciones previas se corrigieron (sección 6).
+
+🔗 **Ver en GitHub:** [Job de Snyk](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352/job/140303881831) (Snyk no ofrece un panel público para estas ejecuciones).
 
 #### GitHub Advanced Security (Leonardo)
 
@@ -190,15 +222,25 @@ Además, en el repositorio se activaron *Dependabot alerts*, *Dependabot securit
 | Alertas de *secret scanning* | **0** abiertas |
 | Alertas de Dependabot | 28 abiertas (10 *high*, 14 *medium*, 4 *low*); **27 son de dependencias de desarrollo** y 1 de runtime |
 
+🔗 **Ver estado actual:** [Code scanning](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/security/code-scanning?query=is%3Aopen+branch%3Adevelop) · [Secret scanning](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/security/secret-scanning) · [Dependabot](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/security/dependabot). Las cifras de la tabla son del 27-11-2026; los enlaces muestran el estado al momento de abrirlos.
+
+<a id="fig-4b"></a>
+
 ![Code scanning de la rama develop sin alertas](docs/evidencias/ev3/albert/08-code-scanning-develop-0-alertas.webp)
 _Figura 4b. Pestaña *Security and quality → Code scanning* con el filtro `is:open branch:develop`: **0 alertas abiertas y 0 cerradas** tras los análisis de CodeQL._
+
+🔗 **Ver en GitHub / origen:** [Code scanning en `develop`](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/security/code-scanning?query=is%3Aopen+branch%3Adevelop)
 
 #### Docker Scout (Albert)
 
 - Job `docker-scout`: construye la imagen final y ejecuta `docker/scout-action` con `command: cves`, `only-severities: critical` y `exit-code: true` (falla si hay CVE críticos). Se autentica con Docker Hub.
 
+<a id="fig-5"></a>
+
 ![Docker Scout: 0 vulnerabilidades](docs/evidencias/ev3/albert/04-docker-scout-0-vulnerabilidades.png)
 _Figura 5. Docker Scout sobre `auy1102-ev3:scan`: **0C · 0H · 0M · 0L** en 191 paquetes (imagen de 66 MB)._
+
+🔗 **Ver en GitHub / origen:** [Log de Docker Scout](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352/job/140303881871)
 
 ### 4.3 Compuerta de calidad y corte del despliegue
 
@@ -233,8 +275,12 @@ publish:
 
 **Antes.** Primera ejecución en `develop` (PR #8), con el mensaje erróneo:
 
+<a id="fig-6a"></a>
+
 ![Antes: el build falla pero el quality gate informa un problema de seguridad](docs/evidencias/ev3/albert/10-antes-mensaje-erroneo.png)
 _Figura 6a (antes). `Build Docker y pruebas unitarias` falla, los análisis quedan omitidos y aun así la anotación del `Quality gate` dice "Problemas criticos de seguridad o calidad"._
+
+🔗 **Ver en GitHub / origen:** [Ejecución con el mensaje erróneo](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45933335910)
 
 **Después.** Demostración controlada del corte (PR #18): se quitó temporalmente el parche `apk upgrade` del `Dockerfile`, de modo que el código compilara y las pruebas pasaran, pero la imagen quedara con una vulnerabilidad crítica real. Resultado de la ejecución en `develop`:
 
@@ -243,23 +289,39 @@ _Figura 6a (antes). `Build Docker y pruebas unitarias` falla, los análisis qued
 - `Quality gate`: **rechazado**, nombrando el análisis que no pasó.
 - `Publicar en Docker Hub`: **omitido**; en Docker Hub no existe una imagen del commit `367aad5`.
 
+<a id="fig-6b"></a>
+
 ![Quality gate rechaza el despliegue por un CVE crítico](docs/evidencias/ev3/albert/09-gate-rechaza-docker-scout.png)
 _Figura 6b (después). Build en verde, Docker Scout en rojo, `Quality gate` rechazado con el mensaje correcto y `Publicar en Docker Hub` omitido._
+
+🔗 **Ver en GitHub / origen:** [Ejecución rechazada por el quality gate](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47470612075) · [Log del quality gate](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47470612075/job/145518713201)
+
+<a id="fig-6c"></a>
 
 ![Log de Docker Scout con el CVE crítico](docs/evidencias/ev3/albert/12-docker-scout-cve-critico.png)
 _Figura 6c. Log de Docker Scout: **1C**, `CVE-2026-4738` en `zlib 1.3.2-r1`; versión corregida `1.4-r0`._
 
+🔗 **Ver en GitHub / origen:** [Log de Docker Scout con el CVE](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47470612075/job/145518335577)
+
 **Restauración.** El parche se repuso con el PR #19 y el pipeline volvió a pasar completo:
+
+<a id="fig-6d"></a>
 
 ![Pipeline restaurado y publicado](docs/evidencias/ev3/albert/11-despues-restaurado-publica.png)
 _Figura 6d. Ejecución del PR #19 en `develop`: todos los análisis en verde, `Quality gate` aprobado y `Publicar en Docker Hub` ejecutado (commit `57593d4`)._
+
+🔗 **Ver en GitHub / origen:** [Ejecución restaurada y publicada](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47471127544)
 
 El mensaje corregido para el caso de fallo de build se probó localmente con `bash`.
 
 Las ejecuciones en PRs a `main` también se validan:
 
+<a id="fig-7"></a>
+
 ![Checks del PR #12](docs/evidencias/ev3/albert/06-pr12-checks.png)
 _Figura 7. PR #12 (`develop` → `main`): los 19 checks del pipeline en PR y en push, todos en verde._
+
+🔗 **Ver en GitHub / origen:** [Checks del PR #12](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/12/checks)
 
 ## 5. Trabajo colaborativo
 
@@ -292,7 +354,7 @@ El pipeline se iteró hasta quedar en verde. Cada falla fue una detección real 
 
 | # | Problema detectado | Herramienta | Causa | Solución |
 |---|---|---|---|---|
-| 1 | 9 de 10 suites fallaban en el contenedor | Jest en Docker | `@faker-js/faker` v10 es solo ESM y su API cambió | `transformIgnorePatterns` en `jest.config.js`; `number.int()` y manejo de longitud 0 en `test/mother-object/`. **18/18 pruebas** pasan. |
+| 1 | 9 de 10 suites fallaban en el contenedor | Jest en Docker | `@faker-js/faker` v10 es solo ESM y su API cambió | `transformIgnorePatterns` en `jest.config.js`; `number.int()` y manejo de longitud 0 en `test/mother-object/`. **18/18 pruebas** pasan (hoy son 21, ver fila 10). |
 | 2 | Falló la construcción de la imagen | `tsc` | Los archivos de demostración `src/quality/*` no compilan a propósito | Se excluyen de `tsconfig.json`. |
 | 3 | Acciones sin fijar por SHA (severidad alta) y permisos amplios | SonarCloud `S7637`, `S8233`, `S8264` | Se usaban etiquetas como `@v4` o `@main` | Todas las acciones de terceros fijadas por SHA; permisos mínimos por job. |
 | 4 | `trufflehog: flag 'fail' cannot be repeated` | TruffleHog | La acción ya agrega `--fail` | Se quitó el `--fail` duplicado. |
@@ -307,24 +369,24 @@ El pipeline se iteró hasta quedar en verde. Cada falla fue una detección real 
 
 ## 7. Resultados consolidados
 
-| Requisito de la evaluación | Estado | Evidencia |
-|---|---|---|
-| Fork del repositorio indicado, público | Cumplido | Repositorio de la organización |
-| Dockerfile para dockerizar la aplicación | Cumplido | `Dockerfile` |
-| Construcción de la imagen en Actions | Cumplido | Fig. 2 |
-| Pruebas unitarias dentro del contenedor | Cumplido (18/18 pruebas) | Fig. 1 |
-| Publicación en Docker Hub si las pruebas pasan | Cumplido | Fig. 3 |
-| Disparo en push a `develop` y PR a `main` | Cumplido | Fig. 2 y Fig. 7 |
-| SonarCloud en PRs a `main` | Cumplido, quality gate Passed | Fig. 4 |
-| Snyk (análisis estático de código y dependencias) | Cumplido | Fig. 2 |
-| GHAS: análisis de dependencias y escaneo de secretos | Cumplido | Sección 4.2 |
-| Docker Scout | Cumplido, 0 vulnerabilidades | Fig. 5 |
-| Interrupción del despliegue ante problemas críticos | Cumplido y comprobado | Fig. 6b y 6c |
+| Requisito de la evaluación | Estado | Evidencia | Ver en GitHub / origen |
+|---|---|---|---|
+| Fork del repositorio indicado, público | Cumplido | Repositorio de la organización | [Repositorio](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR) |
+| Dockerfile para dockerizar la aplicación | Cumplido | [Sección 4.1](#41-parte-1-docker-y-github-actions) | [Dockerfile](Dockerfile) · [.dockerignore](.dockerignore) |
+| Construcción de la imagen en Actions | Cumplido | [Fig. 2](#fig-2) | [Job de build](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352/job/140303600521) · [ci-cd.yml](.github/workflows/ci-cd.yml) |
+| Pruebas unitarias dentro del contenedor | Cumplido (21/21 pruebas) | [Fig. 1](#fig-1) | [Log de las pruebas](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352/job/140303600521) |
+| Publicación en Docker Hub si las pruebas pasan | Cumplido | [Fig. 3](#fig-3) | [Docker Hub](https://hub.docker.com/r/ayraserv/auy1102-ev3/tags) · [Job de publicación](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352/job/140304277070) |
+| Disparo en push a `develop` y PR a `main` | Cumplido | [Fig. 2](#fig-2) y [Fig. 7](#fig-7) | [Push a develop](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352) · [PR a main](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937681163) |
+| SonarCloud en PRs a `main` | Cumplido, quality gate Passed | [Fig. 4](#fig-4) | [SonarCloud](https://sonarcloud.io/summary/new_code?id=2026-2-AV-AUY1102-Grupo-7_AUY1102-EV3_LO_AR&pullRequest=12) · [sonarcloud.yml](.github/workflows/sonarcloud.yml) |
+| Snyk (análisis estático de código y dependencias) | Cumplido | [Fig. 2](#fig-2) | [Job de Snyk](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352/job/140303881831) |
+| GHAS: análisis de dependencias y escaneo de secretos | Cumplido | [Sección 4.2](#github-advanced-security-leonardo) · [Fig. 4b](#fig-4b) | [ghas.yml](.github/workflows/ghas.yml) · [Dependency review](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937681163/job/140305154732) · [Secretos](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352/job/140303881930) · [CodeQL](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352/job/140303882026) |
+| Docker Scout | Cumplido, 0 vulnerabilidades | [Fig. 5](#fig-5) | [Log de Docker Scout](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352/job/140303881871) |
+| Interrupción del despliegue ante problemas críticos | Cumplido y comprobado | [Fig. 6b](#fig-6b) y [6c](#fig-6c) | [Ejecución rechazada](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47470612075) · [PR #18](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/18) |
 
 | Métrica | Valor |
 |---|---|
 | Duración del pipeline completo | ≈ 2 min 41 s |
-| Pruebas unitarias | 18/18 (10 suites) |
+| Pruebas unitarias | 21/21 (11 suites): 18 heredadas y 3 agregadas en `test/index.test.ts` |
 | SonarCloud (PR #12) | Gate **Passed** · 0 issues nuevos · cobertura nueva 83,33 % |
 | Docker Scout | **0** vulnerabilidades (antes: 1 crítica) |
 | Alertas abiertas de code scanning / secret scanning | 0 / 0 |
@@ -382,6 +444,8 @@ docs/evidencias/ev3/leonardo/   SonarCloud (quality gate) y revisiones/aprobacio
 | [45933335910](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45933335910) | push a `develop` (PR #8) | Falla en build/pruebas; los análisis no se ejecutan y no se publica |
 | [47470612075](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47470612075) | push a `develop` (PR #18, demostración) | Build OK; **quality gate rechaza** por CVE crítico y no se publica |
 | [47471127544](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47471127544) | push a `develop` (PR #19, restauración) | **Éxito** y publicación en Docker Hub |
+| [47471455815](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47471455815) | PR #20 a `main` | **Éxito** (sin publicar) |
+| [47473225849](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47473225849) | PR #22 a `main` | **Éxito** (sin publicar) |
 | [45937376352](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352) | push a `develop` (PR #11) | **Éxito** y publicación en Docker Hub |
 | [45937681163](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937681163) | PR #12 a `main` | **Éxito** (sin publicar) |
 
