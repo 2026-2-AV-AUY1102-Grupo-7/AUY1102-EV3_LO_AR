@@ -582,11 +582,11 @@ El pipeline se iteró hasta quedar en verde. Cada falla fue una detección real 
 | Tema | Detalle y recomendación |
 |---|---|
 | **Secretos** | Los tokens se cargaron directamente en *GitHub Actions secrets* y no se escribieron en el código. Algunos tokens quedaron visibles durante la sesión de trabajo: **revocarlos y generar nuevos** antes de cerrar el trabajo (Docker Hub, Snyk, SonarCloud). |
-| **`.npmrc` con token** | El repositorio heredado contiene un token de GitHub Packages en texto plano. Se excluyó de la imagen con `.dockerignore`, pero sigue en el repositorio y en el historial: **revocarlo** y usar una variable de entorno. |
+| **`.npmrc` con token** | **Corregido en el hotfix `v1.1.1`**: el archivo se eliminó del repositorio y se agregó a `.gitignore`. El token sigue presente en el **historial** de commits heredado del repositorio plantilla, por lo que debe considerarse comprometido y **revocarse en su origen**. Eliminarlo del historial exigiría reescribirlo, lo que rompería todas las referencias ya publicadas. |
 | **Código de demostración** | `src/quality/*` contiene código inseguro intencional de la actividad de la EV2. Se excluyó de la compilación y de la cobertura. Quedan hallazgos *Medium* en `insecure-2-object.ts` que no bloquean el pipeline. |
-| **Dependabot** | 28 alertas abiertas, casi todas de dependencias de **desarrollo** (no se despliegan en la imagen). Recomendación: actualizar el *tooling* en un ciclo aparte con pruebas de regresión. |
+| **Dependabot** | **38 alertas abiertas** (2 críticas, 25 altas, 8 medias, 3 bajas). **37 corresponden a dependencias de desarrollo**, que no se instalan en la imagen final: esta se construye con `npm ci --omit=dev`. Docker Scout confirma **0 vulnerabilidades en la imagen publicada**. Recomendación: actualizar el *tooling* en un ciclo aparte, con pruebas de regresión. |
 | **Quality gate de SonarCloud en `develop`** | Por el límite del plan gratuito solo se verifica en PRs; la protección de `main` depende de ese gate. Un plan de pago permitiría verificar también `develop`. |
-| **Revisión de PRs** | En el PR #7 la aprobación se registró **después** del merge; en los PRs #8, #10 y #11 se aprobó antes de fusionar. Se recomienda activar **protección de ramas** (aprobación obligatoria y *checks* requeridos) en `main` y `develop`. |
+| **Revisión de PRs** | En el PR #7 la aprobación se registró **después** del merge; en los demás se aprobó antes de fusionar. **Corregido estructuralmente**: `main` y `develop` tienen protección de ramas con Pull Request y aprobación obligatorios (sección 4.4), de modo que el caso del PR #7 ya no puede repetirse. |
 | **Pruebas locales** | El entorno de desarrollo no tenía Node ni motor de Docker en ejecución, por lo que **las validaciones se hicieron en GitHub Actions** (salvo el script del quality gate, probado además con `bash`). |
 
 ## 9. Conclusiones
