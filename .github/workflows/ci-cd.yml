@@ -148,10 +148,29 @@ jobs:
           fi
           echo "Quality gate aprobado: build, pruebas y analisis correctos."
 
-  # 7. Despliegue: publica en Docker Hub solo si pruebas y analisis pasaron (push a develop)
+  # 7. Pruebas de aceptacion sobre la imagen final, antes de cualquier despliegue
+  acceptance-tests:
+    name: Pruebas de aceptacion
+    needs: [build-and-test, quality-gate]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Construir la imagen de produccion
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          target: runtime
+          load: true
+          tags: ${{ env.IMAGE_NAME }}:acceptance
+          cache-from: type=gha,scope=runtime
+      - name: Ejecutar las pruebas de aceptacion
+        run: scripts/pruebas-aceptacion.sh ${{ env.IMAGE_NAME }}:acceptance
+
+  # 8. Publicacion del artefacto en Docker Hub (solo en push a develop)
   publish:
     name: Publicar en Docker Hub
-    needs: [build-and-test, quality-gate]
+    needs: [build-and-test, quality-gate, acceptance-tests]
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     steps:
@@ -171,3 +190,37 @@ jobs:
             ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest
             ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
           cache-from: type=gha,scope=runtime
+
+  # 9. Despliegue continuo al entorno de produccion simulado.
+  #    El environment 'production' exige aprobacion manual de un revisor antes de ejecutarse.
+  deploy-production:
+    name: Desplegar a produccion
+    needs: [publish]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://hub.docker.com/r/ayraserv/auy1102-ev3/tags
+    steps:
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Promover a produccion la imagen ya validada
+        run: |
+          ORIGEN="${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:${{ github.sha }}"
+          DESTINO="${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:production"
+          docker pull "$ORIGEN"
+          docker tag "$ORIGEN" "$DESTINO"
+          docker push "$DESTINO"
+          echo "Promovida la imagen del commit ${{ github.sha }} a la etiqueta production"
+      - name: Resumen del despliegue
+        run: |
+          {
+            echo "### Despliegue a produccion"
+            echo ""
+            echo "- Commit desplegado: \`${{ github.sha }}\`"
+            echo "- Etiqueta de produccion: \`auy1102-ev3:production\`"
+            echo "- Requirio aprobacion en el environment \`production\`"
+            echo "- Las 3 pruebas de aceptacion pasaron antes de desplegar"
+          } >> "$GITHUB_STEP_SUMMARY"
