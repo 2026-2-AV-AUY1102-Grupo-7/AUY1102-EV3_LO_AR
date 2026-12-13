@@ -4,3 +4,7 @@ node_modules
 dist
 coverage
 credentials.yml
+
+# Configuracion local de npm: puede contener tokens de registros privados.
+# Nunca debe versionarse (ver hotfix 1.1.1).
+.npmrc
