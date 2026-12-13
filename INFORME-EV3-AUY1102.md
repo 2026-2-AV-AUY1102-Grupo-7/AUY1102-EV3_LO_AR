@@ -7,9 +7,11 @@
 | Repositorio | [2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR) (público) |
 | Repositorio de origen (fork) | [AUY1102-EV2_LO_AR](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV2_LO_AR) |
 | Integrantes | **Albert Ruiz**: Parte 1 (Dockerfile, build, pruebas en contenedor, Docker Hub) y análisis con **Snyk** y **Docker Scout** · **Leonardo Ortiz**: **SonarCloud**, **GitHub Advanced Security** y revisión/aprobación de los Pull Requests |
-| Fecha | 27-11-2026 |
-| Ramas | `main` (entrega), `develop` (integración), ramas `feature/*` y `fix/*` por tarea |
+| Fecha | 27-11-2026 (EV3) · 13-12-2026 (ampliación para el Examen Transversal) |
+| Ramas | `main` (entrega), `develop` (integración), `feature/*`, `release/*`, `hotfix/*`, `fix/*` y `docs/*` — propósito y uso de cada una en [BRANCHING.md](BRANCHING.md) |
 | Imagen publicada | [`ayraserv/auy1102-ev3`](https://hub.docker.com/r/ayraserv/auy1102-ev3/tags) en Docker Hub |
+| Versiones | [`v1.1.0`](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/releases/tag/v1.1.0) (release) y [`v1.1.1`](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/releases/tag/v1.1.1) (hotfix), bajo Semantic Versioning |
+| Despliegue | Entorno `production` con aprobación manual obligatoria; etiqueta `production` en Docker Hub |
 
 ---
 
@@ -17,7 +19,7 @@
 
 1. Empiece por la [tabla de resultados](#7-resultados-consolidados): cada requisito enlaza a su evidencia y a su origen en GitHub.
 2. La observación sobre el quality gate está en [antes y después](#antes-y-después-de-la-corrección-del-quality-gate).
-3. Accesos directos: [ejecuciones de Actions](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions) · [Pull Requests](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pulls?q=is%3Apr+is%3Aclosed) · [Docker Hub](https://hub.docker.com/r/ayraserv/auy1102-ev3/tags) · [SonarCloud](https://sonarcloud.io/summary/overall?id=2026-2-AV-AUY1102-Grupo-7_AUY1102-EV3_LO_AR) · [Security](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/security).
+3. Accesos directos: [ejecuciones de Actions](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions) · [Pull Requests](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pulls?q=is%3Apr+is%3Aclosed) · [Docker Hub](https://hub.docker.com/r/ayraserv/auy1102-ev3/tags) · [Releases](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/releases) · [SonarCloud](https://sonarcloud.io/summary/overall?id=2026-2-AV-AUY1102-Grupo-7_AUY1102-EV3_LO_AR) · [Security](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/security).
 
 > Las páginas de *Security*, *Settings* y los logs de Actions requieren iniciar sesión en GitHub con acceso al repositorio. Los logs de Actions caducan con el tiempo; las capturas de este informe permanecen como respaldo.
 
@@ -32,6 +34,7 @@
    - [4.1 Parte 1: Docker y GitHub Actions](#41-parte-1-docker-y-github-actions)
    - [4.2 Parte 2: Análisis de código y seguridad](#42-parte-2-análisis-de-código-y-seguridad)
    - [4.3 Compuerta de calidad](#43-compuerta-de-calidad-y-corte-del-despliegue)
+   - [4.4 Ramificación, versionado y despliegue continuo](#44-ramificación-versionado-semántico-y-despliegue-continuo)
 5. [Trabajo colaborativo](#5-trabajo-colaborativo)
 6. [Problemas encontrados y cómo se resolvieron](#6-problemas-encontrados-y-cómo-se-resolvieron)
 7. [Resultados consolidados](#7-resultados-consolidados)
@@ -86,10 +89,19 @@ on:
 ### 3.2 Flujo de trabajo y de ramas
 
 ```
-feature/* ──PR + revisión cruzada──▶ develop ──push──▶ pipeline completo + publicación Docker Hub
+feature/* ──PR + revisión cruzada──▶ develop ──push──▶ pipeline completo
+                                        │                      │
+                                        │                      └──▶ Docker Hub ──▶ production (con aprobación)
                                         │
-                                        └──PR──▶ main ──▶ pipeline completo (sin publicar)
+                                        ├──PR──▶ main ──▶ pipeline completo (sin publicar)
+                                        │
+                                   release/* ──PR──▶ main ──▶ tag vX.Y.0
+                                                      │
+                              hotfix/* ◀──nace de─────┘ ──PR──▶ main ──▶ tag vX.Y.Z
+                                   └──────────────PR──────────▶ develop
 ```
+
+El propósito y el uso de cada rama están documentados en [`BRANCHING.md`](BRANCHING.md) y explicados en la [sección 4.4](#44-ramificación-versionado-semántico-y-despliegue-continuo).
 
 ### 3.3 Diagrama de jobs
 
@@ -103,8 +115,13 @@ flowchart LR
     C --> G
     D --> G
     E --> G
-    G -- todo OK + push a develop --> H[Publicar en Docker Hub]
     G -- falla algún análisis --> X[Despliegue interrumpido]
+    G -- todo OK --> T[Pruebas de aceptación<br/>sobre la imagen]
+    T -- alguna falla --> X
+    T -- todas pasan + push a develop --> H[Publicar en Docker Hub]
+    H --> P{Aprobación manual<br/>del entorno production}
+    P -- aprobado --> Z[Promover imagen<br/>a la etiqueta production]
+    P -- sin aprobar --> W[El despliegue queda en espera]
 ```
 
 ### 3.4 Decisiones de diseño
@@ -346,14 +363,122 @@ _Figura 7. PR #12 (`develop` → `main`): los 19 checks del pipeline en PR y en 
 
 🔗 **Ver en GitHub / origen:** [Checks del PR #12](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/12/checks)
 
+### 4.4 Ramificación, versionado semántico y despliegue continuo
+
+> Esta sección documenta las **Partes 1 y 4** del encargo del Examen Transversal, construidas sobre el mismo pipeline de la EV3.
+
+#### Propósito y uso de cada rama
+
+El repositorio sigue un modelo **Git Flow** adaptado, documentado por completo en [`BRANCHING.md`](BRANCHING.md). Ninguna rama admite `push` directo: todo cambio entra por Pull Request revisado por el otro integrante.
+
+| Rama | Propósito | Nace de | Se integra en |
+|---|---|---|---|
+| `main` | Código en estado de entrega. Cada punto de su historia es una versión publicable y etiquetada. | — | — |
+| `develop` | Integración del trabajo terminado. Única rama autorizada a desplegar a `production`. | `main` | `release/*` |
+| `feature/*` | Una funcionalidad nueva, una rama por tarea e integrante. | `develop` | `develop` |
+| `release/*` | Prepara una versión: fija el número y permite la validación final. No admite funcionalidades nuevas. | `develop` | `main` + tag |
+| `hotfix/*` | Corrección urgente sobre lo ya entregado, sin esperar al siguiente ciclo. | `main` | `main` **y** `develop` |
+| `fix/*` | Corrección de un defecto detectado durante el desarrollo, no urgente. | `develop` | `develop` |
+| `docs/*` | Cambios solo de documentación o evidencias. | `develop` o `main` | Su origen |
+
+La distinción que importa: **`release/*` congela el alcance** de una versión mientras `develop` sigue recibiendo trabajo para la siguiente; **`hotfix/*` nace de `main`**, no de `develop`, porque corrige lo ya entregado y no debe arrastrar trabajo todavía sin validar. Por eso el hotfix exige un **segundo PR de vuelta a `develop`**: sin él, la versión siguiente reintroduciría el defecto.
+
+#### Flujo de versión ejecutado (`release/1.1.0`)
+
+```
+develop ──▶ release/1.1.0 ──PR #28 + aprobación──▶ main ──▶ tag v1.1.0
+```
+
+La rama subió la versión de `1.0.0` a `1.1.0` en `package.json` y `package-lock.json` y agregó `BRANCHING.md`. El [PR #28](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/28) fue revisado y fusionado por **Leonardo Ortiz**, y desde `main` se etiquetó la versión.
+
+<a id="fig-8"></a>
+
+![Release v1.1.0 en GitHub](docs/evidencias/ev3/albert/17-release-v1.1.0.png)
+_Figura 8. Release `v1.1.0` publicado desde `main`, con el detalle de qué se agregó y por qué el incremento es de MINOR._
+
+🔗 **Ver en GitHub / origen:** [Release v1.1.0](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/releases/tag/v1.1.0)
+
+#### Flujo de hotfix ejecutado (`hotfix/1.1.1-npmrc-token`)
+
+```
+main ──▶ hotfix/1.1.1-npmrc-token ──PR #29──▶ main ──▶ tag v1.1.1
+                                          └──PR #30──▶ develop
+```
+
+El hotfix corrige un problema de seguridad real, no un caso inventado: el archivo `.npmrc` contenía un **token de acceso personal de GitHub en texto plano** apuntando al registro privado `@demo-duoc`. El archivo venía heredado del repositorio plantilla de la asignatura (commit `222eb33`, de 2024) y se arrastró en cada fork. Al ser el repositorio público, la credencial quedaba expuesta.
+
+Se comprobó que eliminarlo era seguro: ninguna dependencia de `package.json` ni del `package-lock.json` pertenece al scope `@demo-duoc`, y no hay referencia a ese registro en el código, el `Dockerfile` ni los workflows. Se eliminó el archivo y se agregó a `.gitignore` para que no vuelva a versionarse.
+
+#### Versionado semántico
+
+Se aplica **Semantic Versioning** (`MAJOR.MINOR.PATCH`). Cada integración a `main` queda etiquetada, de modo que el tag, el commit y la imagen de Docker Hub apuntan al mismo punto de la historia.
+
+| Versión | Tipo de incremento | Motivo |
+|---|---|---|
+| `v1.1.0` | **MINOR** | Funcionalidad nueva compatible: pruebas de aceptación y despliegue continuo con aprobación. |
+| `v1.1.1` | **PATCH** | Corrección compatible, sin cambios de funcionalidad: se elimina la credencial del `.npmrc`. |
+
+Un incremento de **MAJOR** correspondería a un cambio incompatible, por ejemplo eliminar o cambiar la firma de una función exportada por la librería.
+
+#### Pruebas de aceptación antes del despliegue
+
+El script [`scripts/pruebas-aceptacion.sh`](scripts/pruebas-aceptacion.sh) se ejecuta sobre la **imagen de producción ya construida**, no sobre el código fuente, y corre después del quality gate y antes de publicar. Si alguna falla, el despliegue no ocurre.
+
+| Prueba | Qué comprueba | Por qué importa |
+|---|---|---|
+| **AC1** | El contenedor arranca y el proceso termina sin error. | Detecta una imagen que compila pero no se ejecuta (fue el caso real de `tslib`, sección 6). |
+| **AC2** | La librería expone sus 5 exportaciones públicas. | Verifica el contrato de la librería tal como la recibe quien la consume. |
+| **AC3** | El contenedor no corre como `root`. | Requisito de seguridad del despliegue; evita que una regresión en el `Dockerfile` pase inadvertida. |
+
+A diferencia de las pruebas unitarias, que validan el código, estas validan **el artefacto que se va a desplegar**.
+
+#### Despliegue continuo con aprobación manual
+
+El job `deploy-production` despliega al entorno `production`, configurado en GitHub con dos controles:
+
+- **Revisores obligatorios**: `ayra-serv` y `leonortizg`. El despliegue queda detenido hasta que una persona lo apruebe.
+- **Política de rama de despliegue**: solo `develop` puede desplegar. Una rama de trabajo no puede llegar a producción aunque alguien lo intente.
+
+El despliegue **no reconstruye la imagen**: promueve con la etiqueta `production` exactamente la imagen del commit que ya pasó el quality gate y las pruebas de aceptación. Lo que se validó es, byte por byte, lo que se despliega.
+
+<a id="fig-9"></a>
+
+![El despliegue queda esperando aprobación](docs/evidencias/ev3/albert/15-despliegue-espera-aprobacion.png)
+_Figura 9. El pipeline se detiene solo: "production require an approval to start deploying changes". El job `Desplegar a produccion` queda en espera y la imagen no llega a producción._
+
+🔗 **Ver en GitHub / origen:** [Ejecución 49139421917](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/49139421917)
+
+<a id="fig-10"></a>
+
+![Despliegue aprobado y completado](docs/evidencias/ev3/albert/16-despliegue-aprobado-completo.png)
+_Figura 10. Tras la aprobación: los 11 jobs en verde, `Desplegar a produccion` incluido, y el registro de auditoría "ayra-serv approved — production" en *Deployment protection rules*._
+
+<a id="fig-11"></a>
+
+![Etiqueta production en Docker Hub](docs/evidencias/ev3/albert/18-docker-hub-tag-production.png)
+_Figura 11. La etiqueta `production` en Docker Hub, creada por el job de despliegue a partir de la imagen ya validada._
+
+🔗 **Ver en GitHub / origen:** [Docker Hub · etiquetas](https://hub.docker.com/r/ayraserv/auy1102-ev3/tags)
+
+#### Qué hace seguro a este despliegue
+
+| Control | Qué impide |
+|---|---|
+| Quality gate | Que se despliegue código con fallas de build, pruebas, calidad o seguridad. |
+| Pruebas de aceptación sobre la imagen | Que se despliegue un artefacto que no arranca o no cumple su contrato. |
+| Aprobación manual del entorno | Que un despliegue a producción ocurra sin que una persona responsable lo autorice. |
+| Política de rama del entorno | Que una rama no validada alcance producción. |
+| Promoción de la imagen ya validada | Que lo desplegado sea distinto de lo probado. |
+| Contenedor sin privilegios (`USER node`) | Que una vulnerabilidad de la aplicación se convierta en control total del contenedor. |
+
 ## 5. Trabajo colaborativo
 
 Cada integrante tuvo responsabilidades distintas. Todo cambio entró por **Pull Request revisado y fusionado por Leonardo**, con aprobación registrada.
 
 | Responsable | Actividad |
 |---|---|
-| **Albert Ruiz** | Fork y repositorio; Dockerfile multi-etapa y `.dockerignore`; `ci-cd.yml` (build, pruebas en contenedor, Snyk, Docker Scout, quality gate y publicación en Docker Hub); creación del token de Docker Hub; habilitación de Snyk Code; corrección de los hallazgos (sección 6). |
-| **Leonardo Ortiz** | Integración de **SonarCloud** (proyecto, token, quality gate) y **GitHub Advanced Security** (workflows reutilizables `sonarcloud.yml` y `ghas.yml`); **revisión, aprobación y merge** de los PRs #7, #8, #10 y #11. |
+| **Albert Ruiz** | Fork y repositorio; Dockerfile multi-etapa y `.dockerignore`; `ci-cd.yml` (build, pruebas en contenedor, Snyk, Docker Scout, quality gate y publicación en Docker Hub); creación del token de Docker Hub; habilitación de Snyk Code; corrección de los hallazgos (sección 6); estrategia de ramificación documentada en `BRANCHING.md`; pruebas de aceptación sobre la imagen; entorno `production` con aprobación manual y job de despliegue; hotfix de seguridad del `.npmrc`. |
+| **Leonardo Ortiz** | Integración de **SonarCloud** (proyecto, token, quality gate) y **GitHub Advanced Security** (workflows reutilizables `sonarcloud.yml` y `ghas.yml`); **revisión, aprobación y merge** de los PRs #7, #8, #10, #11, #17, #18, #19, #24, #25, #27, #28, #29 y #30, incluidos el *release* 1.1.0 y el *hotfix* 1.1.1. |
 
 **Nota:** las ramas `feature/sonar-ghas-leonardo` y `fix/*` se subieron desde la cuenta `ayra-serv`. La **revisión y aprobación de cada PR la hizo Leonardo desde su propia cuenta**.
 
@@ -370,6 +495,10 @@ Cada integrante tuvo responsabilidades distintas. Todo cambio entró por **Pull 
 | [#19](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/19) | Restaura el parche del `Dockerfile` y actualiza este informe | Aprobado y fusionado por `leonortizg` |
 | [#24](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/24) | Prueba que falla a propósito, para evidenciar el mensaje del quality gate | Aprobado y fusionado por `leonortizg` |
 | [#25](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/25) | Quita la prueba de demostración y devuelve `develop` a verde | Aprobado y fusionado por `leonortizg` |
+| [#27](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/27) | Pruebas de aceptación y despliegue continuo al entorno `production` | Aprobado y fusionado por `leonortizg` |
+| [#28](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/28) | Rama `release/1.1.0`: versión 1.1.0 y `BRANCHING.md` | Aprobado y fusionado por `leonortizg` |
+| [#29](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/29) | Rama `hotfix/1.1.1`: elimina el token del `.npmrc` (hacia `main`) | Aprobado y fusionado por `leonortizg` |
+| [#30](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/30) | El mismo hotfix de vuelta a `develop` | Aprobado y fusionado por `leonortizg` |
 
 Evidencias de las revisiones en `docs/evidencias/ev3/leonardo/` (`02` a `07`).
 
@@ -407,6 +536,13 @@ El pipeline se iteró hasta quedar en verde. Cada falla fue una detección real 
 | GHAS: análisis de dependencias y escaneo de secretos | Cumplido | [Sección 4.2](#github-advanced-security-leonardo) · [Fig. 4b](#fig-4b) | [ghas.yml](.github/workflows/ghas.yml) · [Dependency review](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937681163/job/140305154732) · [Secretos](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352/job/140303881930) · [CodeQL](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352/job/140303882026) |
 | Docker Scout | Cumplido, 0 vulnerabilidades | [Fig. 5](#fig-5) | [Log de Docker Scout](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352/job/140303881871) |
 | Interrupción del despliegue ante problemas críticos | Cumplido y comprobado | [Fig. 6b](#fig-6b) y [6c](#fig-6c) | [Ejecución rechazada](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47470612075) · [PR #18](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/18) |
+| Documentar el propósito y uso de cada rama | Cumplido | [Sección 4.4](#44-ramificación-versionado-semántico-y-despliegue-continuo) | [BRANCHING.md](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/blob/main/BRANCHING.md) |
+| Flujo de trabajo con rama `release/*` | Cumplido | [Sección 4.4](#44-ramificación-versionado-semántico-y-despliegue-continuo) · [Fig. 8](#fig-8) | [PR #28](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/28) |
+| Flujo de trabajo con rama `hotfix/*` | Cumplido | [Sección 4.4](#44-ramificación-versionado-semántico-y-despliegue-continuo) | [PR #29](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/29) · [PR #30](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/pull/30) |
+| Versionado semántico (MAJOR.MINOR.PATCH) | Cumplido | [Fig. 8](#fig-8) | [Releases](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/releases) |
+| Pruebas de aceptación antes del despliegue | Cumplido (3/3) | [Sección 4.4](#44-ramificación-versionado-semántico-y-despliegue-continuo) | [pruebas-aceptacion.sh](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/blob/main/scripts/pruebas-aceptacion.sh) · [Job](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/49139421917) |
+| Despliegue continuo con aprobación manual | Cumplido | [Fig. 9](#fig-9) y [Fig. 10](#fig-10) | [Ejecución 49139421917](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/49139421917) |
+| Artefacto desplegado a producción | Cumplido | [Fig. 11](#fig-11) | [Docker Hub · etiqueta `production`](https://hub.docker.com/r/ayraserv/auy1102-ev3/tags) |
 
 | Métrica | Valor |
 |---|---|
@@ -458,7 +594,8 @@ El pipeline se iteró hasta quedar en verde. Cada falla fue una detección real 
 ### 10.2 Evidencias en el repositorio
 
 ```
-docs/evidencias/ev3/albert/     capturas del pipeline, pruebas en contenedor, Docker Scout, Docker Hub y checks del PR #12
+docs/evidencias/ev3/albert/     capturas del pipeline, pruebas en contenedor, Docker Scout, Docker Hub,
+                                checks del PR #12, release v1.1.0 y despliegue a production (15 a 18)
 docs/evidencias/ev3/leonardo/   SonarCloud (quality gate) y revisiones/aprobaciones de los PRs #7, #8, #10 y #11
 ```
 
@@ -474,6 +611,8 @@ docs/evidencias/ev3/leonardo/   SonarCloud (quality gate) y revisiones/aprobacio
 | [47473225849](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/47473225849) | PR #22 a `main` | **Éxito** (sin publicar) |
 | [45937376352](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937376352) | push a `develop` (PR #11) | **Éxito** y publicación en Docker Hub |
 | [45937681163](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/45937681163) | PR #12 a `main` | **Éxito** (sin publicar) |
+| [49139421917](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/49139421917) | push a `develop` (PR #27) | **Éxito**: pruebas de aceptación 3/3, publicación y **despliegue a `production` tras aprobación manual** |
+| [49147158062](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/49147158062) | PR #29 a `main` (hotfix) | **Éxito** (sin publicar): confirma que el build funciona sin `.npmrc` |
 
 ### 10.4 Cómo reproducir
 
@@ -483,6 +622,7 @@ cd AUY1102-EV3_LO_AR
 docker build --target test -t auy1102-ev3:test .
 docker run --rm auy1102-ev3:test            # pruebas unitarias dentro del contenedor
 docker build --target runtime -t auy1102-ev3:local .
+scripts/pruebas-aceptacion.sh auy1102-ev3:local   # las 3 pruebas de aceptación
 ```
 
 Secretos requeridos en *Settings → Secrets and variables → Actions*: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `SNYK_TOKEN`, `SONAR_TOKEN`.
