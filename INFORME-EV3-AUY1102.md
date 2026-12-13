@@ -460,6 +460,29 @@ _Figura 11. La etiqueta `production` en Docker Hub, creada por el job de desplie
 
 🔗 **Ver en GitHub / origen:** [Docker Hub · etiquetas](https://hub.docker.com/r/ayraserv/auy1102-ev3/tags)
 
+#### Políticas de revisión en el repositorio
+
+El entorno `production` exige aprobación **del despliegue**. La protección de ramas exige aprobación **del código**, antes de que llegue siquiera a poder desplegarse. Son dos controles distintos y complementarios.
+
+| Regla | `main` | `develop` |
+|---|---|---|
+| Pull Request obligatorio | Sí | Sí |
+| Aprobaciones requeridas | 1 | 1 |
+| Las aprobaciones caducan si se añaden commits | Sí | Sí |
+| Checks obligatorios antes de fusionar | `Build Docker y pruebas unitarias` y `Quality gate` | — |
+| Conversaciones resueltas antes de fusionar | Sí | Sí |
+| `force push` | Bloqueado | Bloqueado |
+| Eliminación de la rama | Bloqueada | Bloqueada |
+
+`develop` no exige checks obligatorios por una razón técnica: el pipeline se dispara en *push* a `develop` y en *pull request* a `main`, no en PRs hacia `develop`. Exigir allí un check que nunca se ejecuta bloquearía toda fusión de forma permanente. La validación de `develop` ocurre igual, en el push posterior a la fusión, y es la que habilita o impide el despliegue.
+
+<a id="fig-12"></a>
+
+![Ramas protegidas](docs/evidencias/ev3/albert/19-ramas-protegidas.png)
+_Figura 12. `main` y `develop` muestran el distintivo de rama protegida; las ramas de trabajo no lo tienen._
+
+🔗 **Ver en GitHub / origen:** [Ramas del repositorio](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/branches)
+
 #### Qué hace seguro a este despliegue
 
 | Control | Qué impide |
@@ -470,6 +493,7 @@ _Figura 11. La etiqueta `production` en Docker Hub, creada por el job de desplie
 | Política de rama del entorno | Que una rama no validada alcance producción. |
 | Promoción de la imagen ya validada | Que lo desplegado sea distinto de lo probado. |
 | Contenedor sin privilegios (`USER node`) | Que una vulnerabilidad de la aplicación se convierta en control total del contenedor. |
+| Protección de ramas (PR + aprobación + checks) | Que un cambio llegue a `main` o `develop` sin revisión de otra persona. |
 
 ## 5. Trabajo colaborativo
 
@@ -543,6 +567,7 @@ El pipeline se iteró hasta quedar en verde. Cada falla fue una detección real 
 | Pruebas de aceptación antes del despliegue | Cumplido (3/3) | [Sección 4.4](#44-ramificación-versionado-semántico-y-despliegue-continuo) | [pruebas-aceptacion.sh](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/blob/main/scripts/pruebas-aceptacion.sh) · [Job](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/49139421917) |
 | Despliegue continuo con aprobación manual | Cumplido | [Fig. 9](#fig-9) y [Fig. 10](#fig-10) | [Ejecución 49139421917](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/49139421917) |
 | Artefacto desplegado a producción | Cumplido | [Fig. 11](#fig-11) | [Docker Hub · etiqueta `production`](https://hub.docker.com/r/ayraserv/auy1102-ev3/tags) |
+| Políticas de revisión y aprobación en GitHub | Cumplido | [Fig. 12](#fig-12) | [Ramas protegidas](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/branches) · [Entorno production](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/settings/environments) |
 
 | Métrica | Valor |
 |---|---|
@@ -557,11 +582,11 @@ El pipeline se iteró hasta quedar en verde. Cada falla fue una detección real 
 | Tema | Detalle y recomendación |
 |---|---|
 | **Secretos** | Los tokens se cargaron directamente en *GitHub Actions secrets* y no se escribieron en el código. Algunos tokens quedaron visibles durante la sesión de trabajo: **revocarlos y generar nuevos** antes de cerrar el trabajo (Docker Hub, Snyk, SonarCloud). |
-| **`.npmrc` con token** | El repositorio heredado contiene un token de GitHub Packages en texto plano. Se excluyó de la imagen con `.dockerignore`, pero sigue en el repositorio y en el historial: **revocarlo** y usar una variable de entorno. |
+| **`.npmrc` con token** | **Corregido en el hotfix `v1.1.1`**: el archivo se eliminó del repositorio y se agregó a `.gitignore`. El token sigue presente en el **historial** de commits heredado del repositorio plantilla, por lo que debe considerarse comprometido y **revocarse en su origen**. Eliminarlo del historial exigiría reescribirlo, lo que rompería todas las referencias ya publicadas. |
 | **Código de demostración** | `src/quality/*` contiene código inseguro intencional de la actividad de la EV2. Se excluyó de la compilación y de la cobertura. Quedan hallazgos *Medium* en `insecure-2-object.ts` que no bloquean el pipeline. |
-| **Dependabot** | 28 alertas abiertas, casi todas de dependencias de **desarrollo** (no se despliegan en la imagen). Recomendación: actualizar el *tooling* en un ciclo aparte con pruebas de regresión. |
+| **Dependabot** | **38 alertas abiertas** (2 críticas, 25 altas, 8 medias, 3 bajas). **37 corresponden a dependencias de desarrollo**, que no se instalan en la imagen final: esta se construye con `npm ci --omit=dev`. Docker Scout confirma **0 vulnerabilidades en la imagen publicada**. Recomendación: actualizar el *tooling* en un ciclo aparte, con pruebas de regresión. |
 | **Quality gate de SonarCloud en `develop`** | Por el límite del plan gratuito solo se verifica en PRs; la protección de `main` depende de ese gate. Un plan de pago permitiría verificar también `develop`. |
-| **Revisión de PRs** | En el PR #7 la aprobación se registró **después** del merge; en los PRs #8, #10 y #11 se aprobó antes de fusionar. Se recomienda activar **protección de ramas** (aprobación obligatoria y *checks* requeridos) en `main` y `develop`. |
+| **Revisión de PRs** | En el PR #7 la aprobación se registró **después** del merge; en los demás se aprobó antes de fusionar. **Corregido estructuralmente**: `main` y `develop` tienen protección de ramas con Pull Request y aprobación obligatorios (sección 4.4), de modo que el caso del PR #7 ya no puede repetirse. |
 | **Pruebas locales** | El entorno de desarrollo no tenía Node ni motor de Docker en ejecución, por lo que **las validaciones se hicieron en GitHub Actions** (salvo el script del quality gate, probado además con `bash`). |
 
 ## 9. Conclusiones
