@@ -460,6 +460,29 @@ _Figura 11. La etiqueta `production` en Docker Hub, creada por el job de desplie
 
 🔗 **Ver en GitHub / origen:** [Docker Hub · etiquetas](https://hub.docker.com/r/ayraserv/auy1102-ev3/tags)
 
+#### Políticas de revisión en el repositorio
+
+El entorno `production` exige aprobación **del despliegue**. La protección de ramas exige aprobación **del código**, antes de que llegue siquiera a poder desplegarse. Son dos controles distintos y complementarios.
+
+| Regla | `main` | `develop` |
+|---|---|---|
+| Pull Request obligatorio | Sí | Sí |
+| Aprobaciones requeridas | 1 | 1 |
+| Las aprobaciones caducan si se añaden commits | Sí | Sí |
+| Checks obligatorios antes de fusionar | `Build Docker y pruebas unitarias` y `Quality gate` | — |
+| Conversaciones resueltas antes de fusionar | Sí | Sí |
+| `force push` | Bloqueado | Bloqueado |
+| Eliminación de la rama | Bloqueada | Bloqueada |
+
+`develop` no exige checks obligatorios por una razón técnica: el pipeline se dispara en *push* a `develop` y en *pull request* a `main`, no en PRs hacia `develop`. Exigir allí un check que nunca se ejecuta bloquearía toda fusión de forma permanente. La validación de `develop` ocurre igual, en el push posterior a la fusión, y es la que habilita o impide el despliegue.
+
+<a id="fig-12"></a>
+
+![Ramas protegidas](docs/evidencias/ev3/albert/19-ramas-protegidas.png)
+_Figura 12. `main` y `develop` muestran el distintivo de rama protegida; las ramas de trabajo no lo tienen._
+
+🔗 **Ver en GitHub / origen:** [Ramas del repositorio](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/branches)
+
 #### Qué hace seguro a este despliegue
 
 | Control | Qué impide |
@@ -470,6 +493,7 @@ _Figura 11. La etiqueta `production` en Docker Hub, creada por el job de desplie
 | Política de rama del entorno | Que una rama no validada alcance producción. |
 | Promoción de la imagen ya validada | Que lo desplegado sea distinto de lo probado. |
 | Contenedor sin privilegios (`USER node`) | Que una vulnerabilidad de la aplicación se convierta en control total del contenedor. |
+| Protección de ramas (PR + aprobación + checks) | Que un cambio llegue a `main` o `develop` sin revisión de otra persona. |
 
 ## 5. Trabajo colaborativo
 
@@ -543,6 +567,7 @@ El pipeline se iteró hasta quedar en verde. Cada falla fue una detección real 
 | Pruebas de aceptación antes del despliegue | Cumplido (3/3) | [Sección 4.4](#44-ramificación-versionado-semántico-y-despliegue-continuo) | [pruebas-aceptacion.sh](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/blob/main/scripts/pruebas-aceptacion.sh) · [Job](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/49139421917) |
 | Despliegue continuo con aprobación manual | Cumplido | [Fig. 9](#fig-9) y [Fig. 10](#fig-10) | [Ejecución 49139421917](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/actions/runs/49139421917) |
 | Artefacto desplegado a producción | Cumplido | [Fig. 11](#fig-11) | [Docker Hub · etiqueta `production`](https://hub.docker.com/r/ayraserv/auy1102-ev3/tags) |
+| Políticas de revisión y aprobación en GitHub | Cumplido | [Fig. 12](#fig-12) | [Ramas protegidas](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/branches) · [Entorno production](https://github.com/2026-2-AV-AUY1102-Grupo-7/AUY1102-EV3_LO_AR/settings/environments) |
 
 | Métrica | Valor |
 |---|---|
